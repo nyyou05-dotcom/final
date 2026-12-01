@@ -1,0 +1,9 @@
+local_demo.sqlite3
+.streamlit/secrets.toml
+__pycache__/
+.pytest_cache/
+*.pyc
+
+.venv/
+기획서_*.docx
+
