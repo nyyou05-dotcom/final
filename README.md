@@ -28,7 +28,7 @@ macOS·Linux에서는 `python3 -m venv .venv`를 실행한 뒤 `.venv/bin/python
 1. GitHub 저장소에 코드와 `requirements.txt`를 올립니다. `.gitignore`에 지정된 로컬 DB·가상환경·실제 비밀 설정·기획서는 올리지 않습니다.
 2. 외부 PostgreSQL 데이터베이스를 준비하고 접속 URL을 Streamlit 배포 Secrets의 `DATABASE_URL`에 설정합니다.
 3. Google Auth Platform에서 웹 앱용 OAuth 클라이언트를 만들고 로그인 동의 화면과 이용 대상을 설정합니다. 시험 상태에서는 지정한 테스트 계정만 로그인할 수 있으므로, 다른 사용자에게 공개할 때 이용 대상을 게시 상태로 바꿉니다. 이 앱은 로그인에 필요한 기본 신원만 사용하며 메일 읽기 권한을 요청하지 않습니다.
-4. Streamlit Community Cloud에서 저장소의 `streamlit_app.py`를 선택하고 Python 3.12로 배포합니다. 배포된 주소를 확인한 뒤 Google 클라이언트의 승인된 리디렉션 URI에 `https://배포주소/oauth2callback`을 등록합니다.
+4. Streamlit Community Cloud에서 저장소의 `streamlit_app.py`를 선택하고 Python 3.12로 배포합니다. 현재 앱의 주소는 `https://5s23g5yeldmp4fpsjy5aaf.streamlit.app/`입니다. Google 클라이언트의 승인된 리디렉션 URI에 `https://5s23g5yeldmp4fpsjy5aaf.streamlit.app/oauth2callback`을 등록합니다.
 5. `.streamlit/secrets.toml.example`의 값을 실제 값으로 바꿔 Streamlit의 Secrets 설정에 입력합니다. `redirect_uri`는 4번에서 등록한 주소와 정확히 같아야 합니다. 실제 비밀 값은 코드나 GitHub에 올리지 않습니다.
 6. 테스트 계정 두 개로 각각 로그인하여 설정·수집 결과가 분리되는지, 로그아웃과 재방문 뒤 설정을 다시 불러오는지 확인합니다. 인증 또는 DB 설정이 없으면 앱은 사용자 데이터를 표시하지 않고 중단합니다.
 
