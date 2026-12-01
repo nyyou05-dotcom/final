@@ -14,7 +14,6 @@ st.set_page_config(page_title="공개 정보 통합 대시보드", page_icon="�
 
 SOURCE_CATALOG = {
     "서울대 비교과": "https://extra.snu.ac.kr/ptfol/pgm/index.do",
-    "에너지자원공학과 공지": "https://ere.snu.ac.kr/bbs/board.php?bo_table=sub5_1",
     "경기도 청년포털": "https://youth.gg.go.kr/gg/index.do",
     "서울 청년몽땅정보통": "https://youth.seoul.go.kr/infoData/plcyInfo/ctList.do?key=2309150002",
     "링커리어": "https://linkareer.com/",
@@ -23,6 +22,11 @@ SOURCE_CATALOG = {
     "잡알리오": "https://job.alio.go.kr/mobile2021/home.do",
 }
 SOURCE_NAMES = {urlparse(url).hostname: name for name, url in SOURCE_CATALOG.items()}
+RETIRED_SOURCE_URL = "https://ere.snu.ac.kr/bbs/board.php?bo_table=sub5_1"
+
+
+def active_sources(sources):
+    return [source for source in sources if source["url"] != RETIRED_SOURCE_URL]
 
 def secret(name, default=""):
     try:
@@ -63,7 +67,6 @@ def identity():
     accounts = Accounts(db)
     if "account_id" not in st.session_state:
         st.title("공개 정보 통합 대시보드")
-        st.write("이 사이트에서 사용할 아이디와 비밀번호로 가입하거나 로그인하세요.")
         login_tab, signup_tab = st.tabs(["로그인", "회원가입"])
         with login_tab:
             with st.form("login_form", clear_on_submit=True):
@@ -84,7 +87,7 @@ def identity():
         with signup_tab:
             with st.form("signup_form", clear_on_submit=True):
                 signup_name = st.text_input("새 아이디", max_chars=30,
-                    help="4~30자. 영문자와 숫자를 사용할 수 있고, 밑줄(_)은 선택 사항입니다. 영문 대소문자는 구분하지 않습니다.")
+                    help="4~30자. 영문자와 숫자를 사용할 수 있으며, 기호는 밑줄(_)만 허용됩니다. 영문 대소문자는 구분하지 않습니다.")
                 signup_password = st.text_input("새 비밀번호 (12자 이상)", type="password", max_chars=128)
                 signup_confirm = st.text_input("비밀번호 확인", type="password", max_chars=128)
                 signup_clicked = st.form_submit_button("회원가입")
@@ -129,7 +132,7 @@ def identity():
 user_id = identity()
 
 def refresh_sources(preferences):
-    sources = db.sources(user_id)
+    sources = active_sources(db.sources(user_id))
     if not sources:
         return
     db.clear_new_flags(user_id)
@@ -174,14 +177,15 @@ st.sidebar.caption("추출된 마감일과 지원 대상·자격은 참고용입
 if page == "대시보드":
     st.title("내 공개 정보 대시보드")
     st.write("등록한 사이트의 새 공고와 관심 분야에 맞는 정보를 한곳에서 확인하세요.")
-    sources = db.sources(user_id)
+    sources = active_sources(db.sources(user_id))
     if sources and not st.session_state.get("visit_refreshed"):
         refresh_sources(preferences)
         st.session_state["visit_refreshed"] = True
     if st.button("정보 새로고침", type="primary"):
         refresh_sources(preferences)
         st.rerun()
-    posts = db.posts(user_id)
+    active_ids = {source["id"] for source in sources}
+    posts = [post for post in db.posts(user_id) if post["source_id"] in active_ids]
     related = [p for p in posts if p["relevance"] == "관련"]
     review = [p for p in posts if p["relevance"] == "검토 필요"]
     hidden = len(posts) - len(related) - len(review)
@@ -231,6 +235,14 @@ elif page == "정보원 관리":
         st.info("초기 지원 정보원을 모두 추가했습니다.")
     for source in db.sources(user_id):
         with st.container(border=True):
+            if source["url"] == RETIRED_SOURCE_URL:
+                st.write("**에너지자원공학과 공지 (수집 중단)**")
+                st.caption(source["url"])
+                st.warning("현재 수집 대상에서 제외되었습니다.")
+                if st.button("삭제", key=f"delete_{source['id']}"):
+                    db.delete_source(user_id, source["id"])
+                    st.rerun()
+                continue
             name = SOURCE_NAMES.get(urlparse(source["url"]).hostname)
             st.write(f"**{name}**" if name else "**이전에 등록한 정보원 (초기 지원 목록 밖)**")
             st.caption(source["url"])
@@ -275,7 +287,7 @@ elif page == "관심 설정":
 
 else:
     st.title("수집 상태")
-    sources = db.sources(user_id)
+    sources = active_sources(db.sources(user_id))
     if not sources:
         st.info("등록한 정보원이 없습니다.")
     for source in sources:
@@ -285,6 +297,6 @@ else:
             st.write(f"**마지막 성공:** {source['last_success'] or '없음'}")
             if source["error"]:
                 st.warning(source["error"])
-    st.caption("수집에 실패한 정보원은 사이트 구조가 바뀌었을 수 있습니다. 원문과 수집 상태를 확인하세요.")
+    st.caption("수집에 실패한 정보원이 있는지 위의 상태를 확인하세요.")
 
 
