@@ -44,8 +44,8 @@ def identity():
         st.stop()
     if not st.user.is_logged_in:
         st.title("공개 정보 통합 대시보드")
-        st.write("개인 설정을 안전하게 불러오려면 로그인하세요.")
-        if st.button("로그인"):
+        st.write("아이디와 비밀번호로 로그인하거나 새 계정을 만드세요. 비밀번호는 이 앱에 저장되지 않습니다.")
+        if st.button("로그인·회원가입"):
             st.login()
         st.stop()
     if st.sidebar.button("로그아웃"):
