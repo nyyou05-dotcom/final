@@ -39,8 +39,13 @@ def identity():
         st.warning("로컬 체험 모드: 계정이 연결되지 않습니다. 공개 배포에 사용하지 마세요.")
         return "local-demo", True
 
-    if not secret("DATABASE_URL") or not secret("auth"):
+    auth_settings = secret("auth")
+    if not secret("DATABASE_URL") or not auth_settings:
         st.error("배포 설정이 필요합니다. 외부 데이터베이스와 로그인 제공자를 연결하세요.")
+        st.stop()
+    auth_domain = urlparse(str(auth_settings.get("server_metadata_url", ""))).hostname or ""
+    if not auth_domain.endswith(".auth0.com"):
+        st.error("Auth0 로그인 설정이 필요합니다. 배포 Secrets의 [auth] 값을 확인하세요.")
         st.stop()
     if not st.user.is_logged_in:
         st.title("공개 정보 통합 대시보드")
