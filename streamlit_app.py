@@ -84,7 +84,7 @@ def identity():
         with signup_tab:
             with st.form("signup_form", clear_on_submit=True):
                 signup_name = st.text_input("새 아이디", max_chars=30,
-                    help="4~30자. 영문 소문자와 숫자를 사용할 수 있고, 밑줄(_)은 선택 사항입니다.")
+                    help="4~30자. 영문자와 숫자를 사용할 수 있고, 밑줄(_)은 선택 사항입니다. 영문 대소문자는 구분하지 않습니다.")
                 signup_password = st.text_input("새 비밀번호 (12자 이상)", type="password", max_chars=128)
                 signup_confirm = st.text_input("비밀번호 확인", type="password", max_chars=128)
                 signup_clicked = st.form_submit_button("회원가입")
