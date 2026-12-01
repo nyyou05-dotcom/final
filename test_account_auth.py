@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from account_auth import Accounts, UsernameTaken, hash_password, verify_password
@@ -28,8 +29,21 @@ class AccountTests(unittest.TestCase):
             db.save_preferences(alice, "", ["에너지"], [])
             self.assertEqual(db.preferences(bob)["include_terms"], [])
 
-            for _ in range(5):
+            for _ in range(4):
                 self.assertIsNone(accounts.login("alice_1", "wrong passphrase"))
+            with db.connection() as conn:
+                attempts, locked_until = conn.execute(
+                    "SELECT failed_attempts, locked_until FROM accounts WHERE id=?", (alice,)).fetchone()
+            self.assertEqual(attempts, 4)
+            self.assertIsNone(locked_until)
+            self.assertIsNone(accounts.login("alice_1", "wrong passphrase"))
+            with db.connection() as conn:
+                attempts, locked_until = conn.execute(
+                    "SELECT failed_attempts, locked_until FROM accounts WHERE id=?", (alice,)).fetchone()
+            self.assertEqual(attempts, 0)
+            remaining = datetime.fromisoformat(locked_until) - datetime.now(timezone.utc)
+            self.assertGreater(remaining, timedelta(minutes=14, seconds=50))
+            self.assertLessEqual(remaining, timedelta(minutes=15))
             self.assertIsNone(accounts.login("alice_1", "alice secure passphrase"))
             with db.connection() as conn:
                 conn.execute("UPDATE accounts SET locked_until='2000-01-01T00:00:00+00:00' WHERE id=?", (alice,))
