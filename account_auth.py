@@ -22,7 +22,7 @@ class UsernameTaken(ValueError):
 def normalize_username(value):
     username = value.strip().lower()
     if not USERNAME_PATTERN.fullmatch(username):
-        raise ValueError("아이디는 영문 소문자·숫자·밑줄(_) 4~30자로 입력하세요.")
+        raise ValueError("아이디는 4~30자의 영문 소문자·숫자·밑줄(_)로 입력하세요. 밑줄은 필수가 아닙니다.")
     return username
 
 
