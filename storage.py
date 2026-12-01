@@ -7,6 +7,10 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS accounts (
+        id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL, failed_attempts INTEGER NOT NULL DEFAULT 0,
+        locked_until TEXT, created_at TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS preferences (
         user_id TEXT PRIMARY KEY, description TEXT NOT NULL,
         include_terms TEXT NOT NULL, exclude_terms TEXT NOT NULL)""",
