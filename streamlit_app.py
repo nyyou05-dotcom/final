@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
+from account_auth import Accounts, UsernameTaken
 from classifier import deadline_status, terms
 from collector import CollectionError, collect, validate_url
 from storage import Database
@@ -29,49 +30,101 @@ def secret(name, default=""):
     except (FileNotFoundError, KeyError):
         return default
 
-def identity():
+def open_database():
     local_demo = os.getenv("APP_LOCAL_DEMO") == "1"
     if local_demo:
         host = urlparse(st.context.url).hostname
         if host not in ("localhost", "127.0.0.1"):
             st.error("로컬 체험 모드는 이 컴퓨터에서만 사용할 수 있습니다.")
             st.stop()
-        st.warning("로컬 체험 모드: 계정이 연결되지 않습니다. 공개 배포에 사용하지 마세요.")
-        return "local-demo", True
+    elif not secret("DATABASE_URL"):
+        st.error("배포 설정이 필요합니다. 외부 PostgreSQL 데이터베이스를 연결하세요.")
+        st.stop()
+    try:
+        database = Database(
+            database_url=secret("DATABASE_URL"),
+            local_demo=local_demo,
+            local_path=str(Path(__file__).with_name("local_demo.sqlite3")),
+        )
+    except Exception:
+        st.error("저장소에 연결하지 못했습니다. 배포 설정을 확인하세요.")
+        st.stop()
+    return database, local_demo
 
-    auth_settings = secret("auth")
-    if not secret("DATABASE_URL") or not auth_settings:
-        st.error("배포 설정이 필요합니다. 외부 데이터베이스와 로그인 제공자를 연결하세요.")
-        st.stop()
-    auth_domain = urlparse(str(auth_settings.get("server_metadata_url", ""))).hostname or ""
-    if not auth_domain.endswith(".auth0.com"):
-        st.error("Auth0 로그인 설정이 필요합니다. 배포 Secrets의 [auth] 값을 확인하세요.")
-        st.stop()
-    if not st.user.is_logged_in:
+
+db, local_demo = open_database()
+
+
+def identity():
+    if local_demo:
+        st.warning("로컬 체험 모드: 계정이 연결되지 않습니다. 공개 배포에 사용하지 마세요.")
+        return "local-demo"
+
+    accounts = Accounts(db)
+    if "account_id" not in st.session_state:
         st.title("공개 정보 통합 대시보드")
-        st.write("아이디와 비밀번호로 로그인하거나 새 계정을 만드세요. 비밀번호는 이 앱에 저장되지 않습니다.")
-        if st.button("로그인·회원가입"):
-            st.login()
+        st.write("이 사이트에서 사용할 아이디와 비밀번호로 가입하거나 로그인하세요.")
+        login_tab, signup_tab = st.tabs(["로그인", "회원가입"])
+        with login_tab:
+            with st.form("login_form", clear_on_submit=True):
+                login_name = st.text_input("아이디", max_chars=30)
+                login_password = st.text_input("비밀번호", type="password", max_chars=128)
+                login_clicked = st.form_submit_button("로그인", type="primary")
+            if login_clicked:
+                try:
+                    account_id = accounts.login(login_name, login_password)
+                except Exception:
+                    st.error("로그인을 처리하지 못했습니다. 잠시 후 다시 시도하세요.")
+                else:
+                    if account_id:
+                        st.session_state["account_id"] = account_id
+                        st.rerun()
+                    st.error("아이디 또는 비밀번호를 확인하세요. 여러 번 실패했다면 15분 후 다시 시도하세요.")
+        with signup_tab:
+            with st.form("signup_form", clear_on_submit=True):
+                signup_name = st.text_input("새 아이디", max_chars=30)
+                signup_password = st.text_input("새 비밀번호 (12자 이상)", type="password", max_chars=128)
+                signup_confirm = st.text_input("비밀번호 확인", type="password", max_chars=128)
+                signup_clicked = st.form_submit_button("회원가입")
+            if signup_clicked:
+                if signup_password != signup_confirm:
+                    st.error("비밀번호 확인이 일치하지 않습니다.")
+                else:
+                    try:
+                        account_id = accounts.register(signup_name, signup_password)
+                    except (ValueError, UsernameTaken) as exc:
+                        st.error(str(exc))
+                    except Exception:
+                        st.error("회원가입을 처리하지 못했습니다. 잠시 후 다시 시도하세요.")
+                    else:
+                        st.session_state["account_id"] = account_id
+                        st.rerun()
         st.stop()
     if st.sidebar.button("로그아웃"):
-        st.logout()
-    # 로그인 제공자의 고유 식별자. 이메일은 변경될 수 있어 키로 쓰지 않는다.
-    subject = st.user.get("sub")
-    if not subject:
-        st.error("로그인 제공자가 고유 사용자 식별자를 전달하지 않았습니다.")
-        st.stop()
-    return str(subject), False
+        st.session_state.clear()
+        st.rerun()
+    with st.sidebar.expander("비밀번호 변경"):
+        with st.form("change_password_form", clear_on_submit=True):
+            current_password = st.text_input("현재 비밀번호", type="password", max_chars=128)
+            new_password = st.text_input("새 비밀번호 (12자 이상)", type="password", max_chars=128)
+            new_confirm = st.text_input("새 비밀번호 확인", type="password", max_chars=128)
+            change_clicked = st.form_submit_button("비밀번호 변경")
+        if change_clicked:
+            if new_password != new_confirm:
+                st.error("새 비밀번호 확인이 일치하지 않습니다.")
+            else:
+                try:
+                    changed = accounts.change_password(st.session_state["account_id"], current_password, new_password)
+                except ValueError as exc:
+                    st.error(str(exc))
+                except Exception:
+                    st.error("비밀번호를 변경하지 못했습니다. 잠시 후 다시 시도하세요.")
+                else:
+                    st.success("비밀번호를 변경했습니다.") if changed else st.error("현재 비밀번호가 올바르지 않습니다.")
+    return st.session_state["account_id"]
 
-user_id, local_demo = identity()
-try:
-    db = Database(
-        database_url=secret("DATABASE_URL"),
-        local_demo=local_demo,
-        local_path=str(Path(__file__).with_name("local_demo.sqlite3")),
-    )
-except Exception:
-    st.error("저장소에 연결하지 못했습니다. 배포 설정을 확인하세요.")
-    st.stop()
+
+user_id = identity()
 
 def refresh_sources(preferences):
     sources = db.sources(user_id)
