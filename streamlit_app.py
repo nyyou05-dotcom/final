@@ -69,6 +69,7 @@ def identity():
             with st.form("login_form", clear_on_submit=True):
                 login_name = st.text_input("아이디", max_chars=30)
                 login_password = st.text_input("비밀번호", type="password", max_chars=128)
+                st.caption("같은 아이디로 비밀번호를 5회 연속 잘못 입력하면 15분간 로그인이 제한됩니다.")
                 login_clicked = st.form_submit_button("로그인", type="primary")
             if login_clicked:
                 try:
@@ -79,10 +80,11 @@ def identity():
                     if account_id:
                         st.session_state["account_id"] = account_id
                         st.rerun()
-                    st.error("아이디 또는 비밀번호를 확인하세요. 여러 번 실패했다면 15분 후 다시 시도하세요.")
+                    st.error("아이디 또는 비밀번호가 일치하지 않거나 로그인 제한 중입니다.")
         with signup_tab:
             with st.form("signup_form", clear_on_submit=True):
-                signup_name = st.text_input("새 아이디", max_chars=30)
+                signup_name = st.text_input("새 아이디", max_chars=30,
+                    help="4~30자. 영문 소문자와 숫자를 사용할 수 있고, 밑줄(_)은 선택 사항입니다.")
                 signup_password = st.text_input("새 비밀번호 (12자 이상)", type="password", max_chars=128)
                 signup_confirm = st.text_input("비밀번호 확인", type="password", max_chars=128)
                 signup_clicked = st.form_submit_button("회원가입")
